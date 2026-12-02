@@ -57,6 +57,7 @@ pos = {}                             # symbol -> position info dict
 armed = {s: True for s in SYMBOLS}   # momentum entry allowed for the symbol
 cool_until = {s: 0 for s in SYMBOLS}  # bar index before which no re-entry
 prev_holding = set()                 # symbols held at the previous batch
+pending_mode = {}                    # symbol -> entry mode of its open buy orders
 
 
 def _decide(sym, k, cash, equity):
@@ -142,7 +143,8 @@ def on_batch(state, batch):
         entry = cl[-2] if len(cl) >= 2 else cl[-1]
         pos[sym] = {"qty": state.positions[sym].qty, "entry": entry,
                     "peak": entry, "entry_bar": state.seq,
-                    "mode": "mom", "rung": 0}
+                    "mode": pending_mode.get(sym, "mom"), "rung": 0}
+        pending_mode.pop(sym, None)
     for sym in list(pos):
         if sym in holding:
             pos[sym]["qty"] = state.positions[sym].qty
@@ -175,6 +177,9 @@ def on_batch(state, batch):
             else:
                 kept.append(o)
         orders = kept
+    for o in orders:
+        if o["side"] == "buy":
+            pending_mode[o["symbol"]] = o.get("mode", "mom")
     for o in orders:
         o.pop("mode", None)
     return orders
